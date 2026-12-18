@@ -30,7 +30,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         updateStatus()
         for (i, a) in actions.enumerated() {
-            HotKeys.register(keyCode: a.keyCode, modifiers: controlKey | shiftKey) { [weak self] in
+            HotKeys.register(keyCode: a.keyCode, modifiers: cmdKey | shiftKey) { [weak self] in
                 Task { @MainActor in self?.run(i) }
             }
         }
@@ -53,7 +53,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         for (i, a) in actions.enumerated() {
             if i == 3 { menu.addItem(.separator()) }
             let item = menu.addItem(withTitle: a.title, action: #selector(menuAction(_:)), keyEquivalent: a.key)
-            item.keyEquivalentModifierMask = [.control, .shift]
+            item.keyEquivalentModifierMask = [.command, .shift]
             item.tag = i
             item.target = self
             item.isEnabled = !recording

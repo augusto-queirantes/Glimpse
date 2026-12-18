@@ -13,9 +13,11 @@ Built with AppKit, ScreenCaptureKit and AVFoundation. No dependencies. Requires 
 
 | Shortcut | Action |
 |---|---|
-| ⌃⇧1 / ⌃⇧2 / ⌃⇧3 | Screenshot an area / a window / a screen |
-| ⌃⇧4 / ⌃⇧5 / ⌃⇧6 | Record an area / a window / a screen |
+| ⌘⇧1 / ⌘⇧2 / ⌘⇧3 | Screenshot an area / a window / a screen |
+| ⌘⇧4 / ⌘⇧5 / ⌘⇧6 | Record an area / a window / a screen |
 | Any record shortcut again | Stop recording |
+
+macOS uses ⌘⇧3, ⌘⇧4 and ⌘⇧5 for its own screenshot shortcuts, and it gets them first. To give them to Glimpse, turn those off in System Settings → Keyboard → Keyboard Shortcuts → Screenshots. The Glimpse menu-bar menu works either way.
 
 In the editors: A arrow, R rectangle, O ellipse, L line, H highlight, S spotlight, Z zoom region (recordings), V select and move. Shift constrains lines to 45° and boxes to squares. ⌘Z undo, ⌫ delete, ⌘C copy, ⌘S save, Esc close. Space plays and pauses a recording.
 
