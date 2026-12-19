@@ -126,11 +126,10 @@ final class Recorder: NSObject, SCStreamDelegate, SCRecordingOutputDelegate {
         Task { @MainActor in self.finish(nil) }
     }
 
+    /// Also called when the user stops sharing from the system menu bar: the file is still being written then,
+    /// so wait for the recording output like a normal stop does.
     nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {
-        Task { @MainActor in
-            let exists = FileManager.default.fileExists(atPath: self.url.path)
-            self.finish(exists ? self.url : nil)
-        }
+        Task { @MainActor in self.stop() }
     }
 
     private func finish(_ url: URL?) {
