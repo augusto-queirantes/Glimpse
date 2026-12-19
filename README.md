@@ -6,6 +6,11 @@ A native macOS menu-bar app for screenshots and screen recordings, with an edito
 - Annotate with arrows, rectangles, ellipses, lines, highlights and spotlights.
 - Record an area, a window or a screen, then add zooms into parts of the video and timed annotations.
 - Copy the result to the clipboard or save it (PNG for screenshots, MP4 for recordings).
+- See how long you have been recording next to the menu-bar icon, and stop from there.
+- Reopen recent captures from **Recent** in the menu; they are kept in `~/Library/Caches/Glimpse`.
+- Opens at login; turn it off with **Open at Login** in the menu.
+
+If the menu bar is full, macOS hides the Glimpse icon behind the notch, and it also adds its purple recording indicator while you record. ⌘-drag the Glimpse icon next to the clock so other items are hidden first.
 
 Built with AppKit, ScreenCaptureKit and AVFoundation. No dependencies. Requires macOS 15 or later.
 

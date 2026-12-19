@@ -6,13 +6,31 @@ enum CaptureError: LocalizedError {
     var errorDescription: String? { "The window or display is no longer available." }
 }
 
-/// Where captures and recordings wait until they are saved or copied.
+/// Where captures and recordings wait until they are saved or copied; also the Recent history.
 enum Storage {
+    static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Glimpse", isDirectory: true)
+
     static func newFile(_ prefix: String, ext: String) -> URL {
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Glimpse", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("\(prefix) \(timestamp()).\(ext)")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent("\(prefix) \(timestamp()).\(ext)")
+    }
+
+    /// Screenshots are kept too, so they show up in Recent.
+    static func keep(_ image: CGImage) {
+        let url = newFile("Screenshot", ext: "png")
+        Task.detached(priority: .utility) {
+            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+        }
+    }
+
+    /// Captures, newest first.
+    static func recent(limit: Int) -> [URL] {
+        let key = URLResourceKey.contentModificationDateKey
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [key],
+                                                                  options: .skipsHiddenFiles)) ?? []
+        let dated = files.map { ($0, (try? $0.resourceValues(forKeys: [key]).contentModificationDate) ?? .distantPast) }
+        return dated.sorted { $0.1 > $1.1 }.prefix(limit).map(\.0)
     }
 
     static func timestamp() -> String {

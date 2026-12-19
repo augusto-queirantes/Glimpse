@@ -1,12 +1,14 @@
 import AppKit
 import Carbon
 import ScreenCaptureKit
+import ServiceManagement
 
 @MainActor
-final class AppController: NSObject, NSApplicationDelegate {
+final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var picker: Picker?
     private var recorder: Recorder?
+    private var recordingClock: Timer?
     private var editors: [AnyObject] = []
 
     private struct Action {
@@ -35,6 +37,12 @@ final class AppController: NSObject, NSApplicationDelegate {
             }
         }
         if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
+        // Open at login by default, once: after that the menu item (or System Settings) decides.
+        if !UserDefaults.standard.bool(forKey: "openAtLoginSet") {
+            try? SMAppService.mainApp.register()
+            UserDefaults.standard.set(true, forKey: "openAtLoginSet")
+            updateStatus()
+        }
     }
 
     private func updateStatus() {
@@ -43,6 +51,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         button?.image = NSImage(systemSymbolName: recording ? "record.circle.fill" : "camera.viewfinder",
                                 accessibilityDescription: "Glimpse")
         button?.contentTintColor = recording ? .systemRed : nil
+        showRecordingTime(recording)
 
         let menu = NSMenu()
         if recording {
@@ -60,8 +69,83 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
         menu.autoenablesItems = false
         menu.addItem(.separator())
+        let recent = menu.addItem(withTitle: "Recent", action: nil, keyEquivalent: "")
+        recent.submenu = NSMenu()
+        recent.submenu?.delegate = self // filled when opened
+        menu.addItem(.separator())
+        let login = menu.addItem(withTitle: "Open at Login", action: #selector(toggleOpenAtLogin), keyEquivalent: "")
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        login.target = self
         menu.addItem(withTitle: "Quit Glimpse", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
+    }
+
+    /// Shows the elapsed recording time beside the menu bar icon, ticking once a second.
+    private func showRecordingTime(_ recording: Bool) {
+        recordingClock?.invalidate()
+        recordingClock = nil
+        guard let button = statusItem.button else { return }
+        guard recording else {
+            button.title = ""
+            statusItem.length = NSStatusItem.squareLength
+            return
+        }
+        let start = Date.now
+        button.imagePosition = .imageLeading
+        button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        statusItem.length = NSStatusItem.variableLength
+        let tick = {
+            let elapsed = Duration.seconds(Int(Date.now.timeIntervalSince(start)))
+            button.title = elapsed.formatted(.time(pattern: elapsed < .seconds(3600) ? .minuteSecond : .hourMinuteSecond))
+        }
+        tick()
+        let clock = Timer(timeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { tick() } }
+        RunLoop.main.add(clock, forMode: .common) // keeps ticking while the menu is open
+        recordingClock = clock
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let files = Storage.recent(limit: 15)
+        if files.isEmpty { menu.addItem(withTitle: "No Captures Yet", action: nil, keyEquivalent: "").isEnabled = false }
+        for url in files {
+            let item = menu.addItem(withTitle: url.deletingPathExtension().lastPathComponent,
+                                    action: #selector(openRecent(_:)), keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: url.pathExtension == "png" ? "photo" : "video",
+                                 accessibilityDescription: nil)
+            item.representedObject = url
+            item.target = self
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Show in Finder", action: #selector(showHistory), keyEquivalent: "").target = self
+    }
+
+    @objc private func openRecent(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else { return }
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        guard url.pathExtension == "png" else { openVideo(url, scale: scale); return }
+        guard let image = NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            showError(CaptureError.notFound, title: "Could not open the screenshot")
+            return
+        }
+        let editor = ImageEditor(image: image, pixelsPerPoint: scale)
+        keep(editor) { editor.onClose = $0 }
+        editor.show()
+    }
+
+    @objc private func showHistory() {
+        try? FileManager.default.createDirectory(at: Storage.folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(Storage.folder)
+    }
+
+    @objc private func toggleOpenAtLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
+            else { try SMAppService.mainApp.register() }
+        } catch {
+            showError(error, title: "Could not change Open at Login")
+        }
+        updateStatus()
     }
 
     @objc private func menuAction(_ sender: NSMenuItem) { run(sender.tag) }
@@ -101,6 +185,7 @@ final class AppController: NSObject, NSApplicationDelegate {
                 updateStatus()
             } else {
                 let (image, scale) = try await Capture.screenshot(selection)
+                Storage.keep(image)
                 let editor = ImageEditor(image: image, pixelsPerPoint: scale)
                 keep(editor) { editor.onClose = $0 }
                 editor.show()
