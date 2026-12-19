@@ -171,6 +171,7 @@ final class VideoEditor: NSObject, NSWindowDelegate {
         NSApp.activate()
         window.center()
         window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless() // macOS may refuse to activate Glimpse while another app is in use
         window.makeFirstResponder(canvas)
     }
 
